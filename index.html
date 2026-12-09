@@ -1656,6 +1656,27 @@ async function initArtifact() {
   } catch (e) { ART = null; }
 }
 
+/* Adds exercises / saved workouts that a later version of this page ships with, to data
+   already saved on this phone. Each built-in id is offered once: anything she has deleted
+   stays deleted, and her workouts and own edits are never touched. */
+function mergeBuiltins(emb) {
+  if (!emb) return;
+  var first = !STATE.seenBuiltin;
+  var seen = STATE.seenBuiltin || (STATE.seenBuiltin = { exercises: [], templates: [] });
+  var changed = first;
+  ['exercises', 'templates'].forEach(function (key) {
+    if (!Array.isArray(seen[key])) seen[key] = [];
+    var have = {};
+    (STATE[key] || []).forEach(function (x) { have[x.id] = true; });
+    (emb[key] || []).forEach(function (item) {
+      if (seen[key].indexOf(item.id) !== -1) return;
+      seen[key].push(item.id); changed = true;
+      if (!first && !have[item.id]) STATE[key].push(JSON.parse(JSON.stringify(item)));
+    });
+  });
+  if (changed) mirrorLocal(STATE);
+}
+
 async function main() {
   var embedded = loadEmbeddedState();
   STATE = ensureStateShape(embedded || defaultState());
@@ -1665,6 +1686,7 @@ async function main() {
   if (!ART) {
     var local = loadLocalState();
     if (local) STATE = ensureStateShape(local);
+    mergeBuiltins(embedded);
   }
 
   ACTIVE_PERSON = (function () {
