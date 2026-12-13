@@ -200,7 +200,7 @@
 
   .field { margin-bottom: 12px; }
   .field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-soft); margin-bottom: 5px; }
-  .field input[type="text"], .field input[type="number"], .field select, .field textarea {
+  .field input[type="text"], .field input[type="number"], .field input[type="date"], .field select, .field textarea {
     width: 100%; border: 1.5px solid var(--border); border-radius: 10px; padding: 11px 12px;
     background: var(--surface); color: var(--text); min-height: 46px;
   }
@@ -303,6 +303,26 @@
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
   .name-edit { display: flex; gap: 8px; align-items: center; }
+
+  /* ---------- Walks ---------- */
+  .walk-progress { height: 14px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+  .walk-progress > div { height: 100%; background: var(--good); border-radius: 999px; }
+  .walk-progress-text { font-size: 0.84rem; color: var(--text-soft); margin-bottom: 12px; }
+  .meal-chips { display: flex; gap: 8px; }
+  .meal-chip { flex: 1; padding: 11px 6px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text-soft); font: inherit; font-weight: 600; font-size: 0.86rem; cursor: pointer; min-height: 46px; }
+  .meal-chip.on { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .walk-bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; position: relative; }
+  .walk-bars .bar { flex: 1; background: var(--primary-soft); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .walk-bars .bar.hit { background: var(--good); }
+  .walk-bars .goal-line { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--accent); pointer-events: none; }
+  .walk-bar-labels { display: flex; gap: 4px; font-size: 0.66rem; color: var(--text-faint); margin-top: 4px; }
+  .walk-bar-labels span { flex: 1; text-align: center; }
+  .walk-legend { font-size: 0.76rem; color: var(--text-faint); margin-top: 8px; }
+  .walk-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  .walk-row:last-child { border-bottom: none; }
+  .walk-row .muted { color: var(--text-soft); }
+  .walk-reminder { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-strong); font-size: 0.88rem; font-weight: 600; margin-bottom: 14px; }
+  .walk-reminder .btn { margin-left: auto; flex-shrink: 0; }
 </style></head><body><div id="root">
   <header class="top">
     <div class="inner">
@@ -326,6 +346,7 @@
       <section class="panel" id="panel-log">
         <div class="stat-row" id="log-stats" style="margin-bottom:16px;"></div>
         <div id="banner-slot"></div>
+        <div id="walk-reminder-slot"></div>
         <div class="section-title">Today's Workout — <span id="today-date"></span></div>
         <div class="pill" id="other-draft-badge" style="display:none;margin-bottom:10px;"></div>
         <div id="draft-entries"></div>
@@ -343,6 +364,32 @@
         <div class="field" style="margin-top:16px;">
           <label for="draft-note">How did today feel? (optional)</label>
           <textarea id="draft-note" placeholder="Energy, soreness, anything to remember for next time…"></textarea>
+        </div>
+      </section>
+
+
+      <section class="panel" id="panel-walks">
+        <div class="stat-row" id="walk-stats" style="margin-bottom:16px;"></div>
+        <div class="section-title">Log a Walk</div>
+        <div class="card">
+          <div class="field"><label for="walk-date">Day</label><input type="date" id="walk-date"></div>
+          <div class="field"><label>Walked after</label><div class="meal-chips" id="walk-meals"></div>
+            <div class="hint">Aim for 10–15 minutes after each meal.</div></div>
+          <div class="field"><label for="walk-steps">Steps for the day</label>
+            <div style="display:flex;gap:8px;"><input type="number" inputmode="numeric" id="walk-steps" placeholder="e.g. 6500" style="flex:1;"><button class="btn btn-ghost btn-sm" id="btn-paste-steps" type="button" style="min-height:46px;">Paste</button></div>
+            <div class="hint">Run your Steps shortcut first, then tap Paste. Or type the number from the Health app.</div></div>
+          <div class="field"><label for="walk-minutes">Minutes walked (optional)</label><input type="number" inputmode="numeric" id="walk-minutes" placeholder="e.g. 30"></div>
+          <div id="walk-goal-progress"></div>
+          <button class="btn btn-primary btn-block" id="btn-save-walk" type="button">Save</button>
+        </div>
+        <div class="section-title">Last 14 Days</div>
+        <div class="card" id="walk-chart"></div>
+        <div id="walk-recent"></div>
+        <div class="section-title">Daily Step Goal</div>
+        <div class="card">
+          <div class="field"><label for="walk-goal">Steps per day</label><input type="number" inputmode="numeric" id="walk-goal" step="500"></div>
+          <div class="hint" id="walk-goal-hint" style="font-size:0.84rem;color:var(--text-soft);"></div>
+          <button class="btn btn-outline btn-sm" id="btn-save-goal" type="button" style="margin-top:10px;">Save goal</button>
         </div>
       </section>
 
@@ -383,6 +430,10 @@
       <button data-tab="log" class="active" type="button">
         <svg class="icon" viewBox="0 0 24 24"><path d="M6.5 6.5 4 9v6l2.5 2.5M17.5 6.5 20 9v6l-2.5 2.5M9 8v8M15 8v8M6 12h12"></path></svg>
         Log
+      </button>
+      <button data-tab="walks" type="button">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"></circle><path d="M9.5 21 11 15l2.5 2v4M7 12.5 9.5 9l4 .5 2 3 3 1M11 15l-.8-5.5"></path></svg>
+        Walks
       </button>
       <button data-tab="history" type="button">
         <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
@@ -608,6 +659,9 @@ function defaultState() {
 function ensureStateShape(state) {
   if (!state.setupMemory) state.setupMemory = {};
   if (!Array.isArray(state.templates)) state.templates = [];
+  if (!state.walks || typeof state.walks !== 'object') state.walks = {};
+  if (!state.stepGoals || typeof state.stepGoals !== 'object') state.stepGoals = {};
+  if (!state.stepGoalSet || typeof state.stepGoalSet !== 'object') state.stepGoalSet = {};
   return state;
 }
 
@@ -944,6 +998,8 @@ function setActiveTab(tab) {
 
 function renderAllPanels() {
   renderLogTab();
+  renderWalkReminder();
+  renderWalksTab();
   renderHistoryTab();
   renderRecordsTab();
   renderLibraryTab();
@@ -1623,6 +1679,227 @@ async function exportBackup() {
   }
 }
 
+
+/* ================= WALKS: after-meal walks + daily steps ================= */
+var DEFAULT_STEP_GOAL = 5000;
+var STEP_GOAL_CAP = 8000;
+var MEALS = [ { k: 'b', label: 'Breakfast' }, { k: 'l', label: 'Lunch' }, { k: 'd', label: 'Dinner' } ];
+var WALK_DATE = null;
+var WALK_MEALS = { b: false, l: false, d: false };
+
+function isoOffset(iso, days) {
+  var d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function daysBetween(aIso, bIso) {
+  return Math.round((new Date(bIso + 'T12:00:00') - new Date(aIso + 'T12:00:00')) / 86400000);
+}
+function personWalks() {
+  if (!STATE.walks[ACTIVE_PERSON]) STATE.walks[ACTIVE_PERSON] = {};
+  return STATE.walks[ACTIVE_PERSON];
+}
+function stepGoal() { return STATE.stepGoals[ACTIVE_PERSON] || DEFAULT_STEP_GOAL; }
+function mealWalkCount(e) {
+  if (!e || !e.meals) return 0;
+  return MEALS.reduce(function (n, m) { return n + (e.meals[m.k] ? 1 : 0); }, 0);
+}
+function hasWalkData(e) { return !!e && ((e.steps > 0) || (e.minutes > 0) || mealWalkCount(e) > 0); }
+function fmtNum(n) { return Number(n).toLocaleString(); }
+function round500(n) { return Math.round(n / 500) * 500; }
+
+// Average steps over the last 7 finished days (today is left out because
+// it isn't over yet). Returns null when fewer than 3 of those days have steps.
+function sevenDayAvg() {
+  var walks = personWalks(), today = todayISO(), sum = 0, n = 0;
+  for (var i = 1; i <= 7; i++) {
+    var e = walks[isoOffset(today, -i)];
+    if (e && e.steps > 0) { sum += e.steps; n++; }
+  }
+  return n >= 3 ? Math.round(sum / n) : null;
+}
+// Consecutive days at or above the step goal, ending today (or yesterday if today isn't there yet).
+function goalStreak() {
+  var walks = personWalks(), goal = stepGoal(), day = todayISO(), streak = 0;
+  var t = walks[day];
+  if (!(t && t.steps >= goal)) day = isoOffset(day, -1);
+  while (true) {
+    var e = walks[day];
+    if (e && e.steps >= goal) { streak++; day = isoOffset(day, -1); } else break;
+  }
+  return streak;
+}
+function mealWalksThisWeek() {
+  var walks = personWalks(), today = todayISO(), n = 0;
+  for (var i = 0; i < 7; i++) n += mealWalkCount(walks[isoOffset(today, -i)]);
+  return n;
+}
+
+function renderWalkReminder() {
+  var slot = document.getElementById('walk-reminder-slot');
+  if (!slot) return;
+  var e = personWalks()[todayISO()];
+  if (hasWalkData(e) || new Date().getHours() < 9) { slot.innerHTML = ''; return; }
+  slot.innerHTML = '<div class="walk-reminder"><span>No walk logged today. A 10-minute walk after your next meal counts.</span>' +
+    '<button class="btn btn-accent btn-sm" type="button" id="btn-go-walks">Log a walk</button></div>';
+  document.getElementById('btn-go-walks').addEventListener('click', function () { setActiveTab('walks'); });
+}
+
+function loadWalkForm() {
+  var e = personWalks()[WALK_DATE] || {};
+  WALK_MEALS = { b: !!(e.meals && e.meals.b), l: !!(e.meals && e.meals.l), d: !!(e.meals && e.meals.d) };
+  document.getElementById('walk-steps').value = e.steps > 0 ? e.steps : '';
+  document.getElementById('walk-minutes').value = e.minutes > 0 ? e.minutes : '';
+  renderMealChips();
+  renderGoalProgress();
+}
+
+function renderMealChips() {
+  var el = document.getElementById('walk-meals');
+  el.innerHTML = MEALS.map(function (m) {
+    return '<button type="button" class="meal-chip' + (WALK_MEALS[m.k] ? ' on' : '') + '" data-meal="' + m.k + '">' +
+      (WALK_MEALS[m.k] ? '✓ ' : '') + m.label + '</button>';
+  }).join('');
+}
+
+function renderGoalProgress() {
+  var steps = parseInt(document.getElementById('walk-steps').value, 10) || 0;
+  var goal = stepGoal();
+  var pct = Math.min(100, Math.round(steps / goal * 100));
+  var text = steps >= goal ? 'Goal reached: ' + fmtNum(steps) + ' of ' + fmtNum(goal) + ' steps.'
+    : fmtNum(steps) + ' of ' + fmtNum(goal) + ' steps (' + fmtNum(goal - steps) + ' to go).';
+  document.getElementById('walk-goal-progress').innerHTML =
+    '<div class="walk-progress"><div style="width:' + pct + '%;"></div></div><div class="walk-progress-text">' + text + '</div>';
+}
+
+function renderWalksTab() {
+  if (!document.getElementById('panel-walks')) return;
+  var today = todayISO();
+  if (!WALK_DATE || WALK_DATE > today) WALK_DATE = today;
+  var dateInput = document.getElementById('walk-date');
+  dateInput.max = today;
+  dateInput.value = WALK_DATE;
+  loadWalkForm();
+
+  var avg = sevenDayAvg();
+  document.getElementById('walk-stats').innerHTML =
+    '<div class="stat"><div class="n">' + (avg == null ? '—' : fmtNum(avg)) + '</div><div class="l">7-day avg steps</div></div>' +
+    '<div class="stat"><div class="n">' + goalStreak() + '</div><div class="l">Days at goal</div></div>' +
+    '<div class="stat"><div class="n">' + mealWalksThisWeek() + '/21</div><div class="l">Meal walks, 7 days</div></div>';
+
+  // 14-day chart
+  var walks = personWalks(), goal = stepGoal(), days = [], maxSteps = 0;
+  for (var i = 13; i >= 0; i--) {
+    var iso = isoOffset(today, -i), e = walks[iso];
+    var s = (e && e.steps) || 0;
+    days.push({ iso: iso, steps: s });
+    if (s > maxSteps) maxSteps = s;
+  }
+  var top = Math.max(goal * 1.25, maxSteps);
+  var bars = days.map(function (d) {
+    var hgt = d.steps ? Math.max(2, d.steps / top * 100) : 0;
+    return '<div class="bar' + (d.steps >= goal ? ' hit' : '') + '" style="height:' + hgt + '%;" title="' +
+      escapeHtml(formatDateShort(d.iso) + ': ' + fmtNum(d.steps) + ' steps') + '"></div>';
+  }).join('');
+  var labels = days.map(function (d) { return '<span>' + Number(d.iso.slice(8)) + '</span>'; }).join('');
+  document.getElementById('walk-chart').innerHTML =
+    '<div class="walk-bars">' + bars + '<div class="goal-line" style="bottom:' + (goal / top * 100) + '%;"></div></div>' +
+    '<div class="walk-bar-labels">' + labels + '</div>' +
+    '<div class="walk-legend">Green bars hit your goal. Dashed line = goal (' + fmtNum(goal) + ' steps).</div>';
+
+  // recent days list
+  var rows = [];
+  for (var j = 0; j < 7; j++) {
+    var dIso = isoOffset(today, -j), we = walks[dIso];
+    if (!hasWalkData(we)) continue;
+    var parts = [];
+    if (we.steps > 0) parts.push(fmtNum(we.steps) + ' steps');
+    parts.push(mealWalkCount(we) + '/3 meal walks');
+    if (we.minutes > 0) parts.push(we.minutes + ' min');
+    rows.push('<div class="walk-row"><span>' + escapeHtml(j === 0 ? 'Today' : new Date(dIso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</span><span class="muted">' + escapeHtml(parts.join(' · ')) + '</span></div>');
+  }
+  document.getElementById('walk-recent').innerHTML = rows.length ? '<div class="card">' + rows.join('') + '</div>' : '';
+
+  // goal + suggestion
+  document.getElementById('walk-goal').value = goal;
+  var setOn = STATE.stepGoalSet[ACTIVE_PERSON];
+  var hint;
+  if (avg == null) {
+    hint = 'Week 1: just log your steps so you know your normal day. Then raise the goal about 1,000 steps every 2 weeks, up to 7,000–8,000.';
+  } else {
+    var next = Math.min(STEP_GOAL_CAP, round500(Math.max(avg, goal)) + 1000);
+    var waited = setOn ? daysBetween(setOn, today) : 99;
+    if (!setOn) hint = 'Your 7-day average is ' + fmtNum(avg) + '. Set your starting goal near that (' + fmtNum(Math.max(1000, round500(avg))) + ') and tap Save goal.';
+    else if (goal >= STEP_GOAL_CAP) hint = 'Your 7-day average is ' + fmtNum(avg) + '. You’re at the top goal. Holding here is the win.';
+    else if (waited >= 14 && avg >= goal * 0.9) hint = 'Your 7-day average is ' + fmtNum(avg) + '. You’ve held this goal for 2 weeks. Ready to try ' + fmtNum(next) + '?';
+    else hint = 'Your 7-day average is ' + fmtNum(avg) + '. Stay at this goal for 2 weeks before raising it.';
+  }
+  document.getElementById('walk-goal-hint').textContent = hint;
+}
+
+function saveWalk() {
+  var steps = parseInt(document.getElementById('walk-steps').value, 10);
+  var minutes = parseInt(document.getElementById('walk-minutes').value, 10);
+  var entry = {
+    steps: steps > 0 ? steps : 0,
+    minutes: minutes > 0 ? minutes : 0,
+    meals: { b: WALK_MEALS.b, l: WALK_MEALS.l, d: WALK_MEALS.d },
+    updatedAt: Date.now()
+  };
+  var newState = JSON.parse(JSON.stringify(STATE));
+  if (!newState.walks[ACTIVE_PERSON]) newState.walks[ACTIVE_PERSON] = {};
+  if (hasWalkData(entry)) newState.walks[ACTIVE_PERSON][WALK_DATE] = entry;
+  else delete newState.walks[ACTIVE_PERSON][WALK_DATE];
+  var p = persistState(newState);
+  renderAllPanels();
+  showToast(hasWalkData(entry) ? 'Walk saved.' : 'Cleared that day.');
+  p.then(function () { if (!ART) renderAllPanels(); });
+}
+
+async function pasteSteps() {
+  var text = '';
+  try {
+    if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText();
+  } catch (e) { text = ''; }
+  var m = String(text || '').match(/\d[\d,]*(\.\d+)?/);
+  var n = m ? Math.round(parseFloat(m[0].replace(/,/g, ''))) : NaN;
+  if (!(n > 0) || n > 100000) { showToast('No step count found on the clipboard. Type the number instead.'); return; }
+  document.getElementById('walk-steps').value = n;
+  renderGoalProgress();
+  saveWalk();
+}
+
+function saveGoal() {
+  var g = parseInt(document.getElementById('walk-goal').value, 10);
+  if (!(g >= 1000 && g <= 30000)) { showToast('Pick a goal between 1,000 and 30,000 steps.'); return; }
+  var newState = JSON.parse(JSON.stringify(STATE));
+  newState.stepGoals[ACTIVE_PERSON] = g;
+  newState.stepGoalSet[ACTIVE_PERSON] = todayISO();
+  var p = persistState(newState);
+  renderAllPanels();
+  showToast('Goal set to ' + fmtNum(g) + ' steps.');
+  p.then(function () { if (!ART) renderAllPanels(); });
+}
+
+function wireWalkEvents() {
+  document.getElementById('walk-date').addEventListener('change', function (e) {
+    var v = e.target.value;
+    if (!v || v > todayISO()) { e.target.value = WALK_DATE; return; }
+    WALK_DATE = v;
+    loadWalkForm();
+  });
+  document.getElementById('walk-meals').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-meal]');
+    if (!b) return;
+    WALK_MEALS[b.dataset.meal] = !WALK_MEALS[b.dataset.meal];
+    renderMealChips();
+  });
+  document.getElementById('walk-steps').addEventListener('input', renderGoalProgress);
+  document.getElementById('btn-save-walk').addEventListener('click', saveWalk);
+  document.getElementById('btn-paste-steps').addEventListener('click', pasteSteps);
+  document.getElementById('btn-save-goal').addEventListener('click', saveGoal);
+}
+
 /* ================= wire up ================= */
 function wireEvents() {
   document.querySelectorAll('nav.tabs button').forEach(function (b) {
@@ -1634,6 +1911,7 @@ function wireEvents() {
   document.getElementById('btn-settings').addEventListener('click', openSettings);
   document.getElementById('btn-save-names').addEventListener('click', saveNames);
   document.getElementById('btn-export').addEventListener('click', exportBackup);
+  wireWalkEvents();
   document.getElementById('draft-note').addEventListener('input', function (e) { currentDraft().note = e.target.value; saveDrafts(); });
   document.getElementById('btn-clear-draft').addEventListener('click', clearActiveDraft);
   document.getElementById('btn-load-template').addEventListener('click', openLoadTemplatePicker);
@@ -1699,7 +1977,7 @@ async function main() {
 
   var savedTab = null;
   try { savedTab = localStorage.getItem(LS_TAB_KEY); } catch (e) {}
-  ACTIVE_TAB = (savedTab && ['log', 'history', 'records', 'library'].indexOf(savedTab) !== -1) ? savedTab : 'log';
+  ACTIVE_TAB = (savedTab && ['log', 'walks', 'history', 'records', 'library'].indexOf(savedTab) !== -1) ? savedTab : 'log';
 
   DRAFTS = loadAllDrafts();
   STATE.people.forEach(function (p) { if (!DRAFTS[p.id]) DRAFTS[p.id] = emptyDraft(); });
