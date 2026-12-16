@@ -341,7 +341,7 @@
       </div>
       <div class="people-switch" id="people-switch"></div>
       <div class="save-status" id="save-status"><span class="save-dot" id="save-dot"></span><span id="save-text">Checking storage…</span></div>
-      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16c (Auto-update)</div>
+      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16d (Google Calendar)</div>
     </div>
   </header>
 
@@ -493,6 +493,18 @@
       <button class="btn btn-ghost" data-close="" type="button">Cancel</button>
       <button class="btn btn-primary" id="btn-save-exercise" type="button">Save</button>
     </div>
+  </dialog>
+
+  <dialog id="dlg-calendar">
+    <div class="dlg-head"><h2>Workout Saved</h2><button class="dlg-close" data-close="" type="button">✕</button></div>
+    <div class="dlg-body">
+      <p style="margin:0 0 14px;font-size:0.95rem;">Add it to your Google Calendar? Google Calendar opens with everything filled in. Just tap <b>Save</b> there.</p>
+      <a class="btn btn-primary btn-block" id="cal-link" href="#" target="_blank" rel="noopener" style="text-decoration:none;">Add to Google Calendar</a>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:0.86rem;color:var(--text-soft);">
+        <input type="checkbox" id="cal-ask" style="width:20px;height:20px;"> Ask after every workout
+      </label>
+    </div>
+    <div class="dlg-foot"><button class="btn btn-ghost" data-close="" type="button">Not now</button></div>
   </dialog>
 
   <dialog id="dlg-settings">
@@ -1202,6 +1214,7 @@ function addExerciseToDraft(ex) {
   var addedFor = [];
   STATE.people.forEach(function (p) {
     if (!DRAFTS[p.id]) DRAFTS[p.id] = emptyDraft();
+    if (!DRAFTS[p.id].startedAt) DRAFTS[p.id].startedAt = Date.now();
     var already = DRAFTS[p.id].entries.some(function (e) { return e.exerciseId === ex.id; });
     if (already) return;
     var lastSetup = STATE.setupMemory[setupMemoryKey(p.id, ex.id)] || '';
@@ -1302,7 +1315,10 @@ function openLoadTemplatePicker() {
 function applyTemplate(tpl) {
   var addedAny = false;
   var skipped = 0;
-  STATE.people.forEach(function (p) { if (!DRAFTS[p.id]) DRAFTS[p.id] = emptyDraft(); });
+  STATE.people.forEach(function (p) {
+    if (!DRAFTS[p.id]) DRAFTS[p.id] = emptyDraft();
+    if (!DRAFTS[p.id].startedAt) DRAFTS[p.id].startedAt = Date.now();
+  });
   tpl.exerciseIds.forEach(function (exId) {
     var ex = getExercise(exId);
     if (!ex) { skipped++; return; }
@@ -1456,6 +1472,14 @@ function renderHistoryTab() {
       openSaveTemplateDialog(log.entries.map(function (e) { return e.exerciseId; }));
     });
     card.appendChild(saveAsBtn);
+
+    var calBtn = document.createElement('a');
+    calBtn.className = 'btn btn-ghost btn-sm'; calBtn.style.marginTop = '10px'; calBtn.style.marginLeft = '8px';
+    calBtn.style.textDecoration = 'none';
+    calBtn.target = '_blank'; calBtn.rel = 'noopener';
+    calBtn.href = calendarUrl(log);
+    calBtn.textContent = 'Add to Calendar';
+    card.appendChild(calBtn);
 
     list.appendChild(card);
   });
@@ -1659,6 +1683,7 @@ function finishWorkout() {
     note: (draft.note || '').trim()
   };
   if (draft.templateName) log.templateName = draft.templateName;
+  if (draft.startedAt) log.startedAt = draft.startedAt;
   newState.logs.push(log);
 
   cleanEntries.forEach(function (e) {
@@ -1679,9 +1704,50 @@ function finishWorkout() {
   clearDraftFor(finishedPerson);
   setActiveTab('log');
   showToast('Workout saved.');
+  if (calendarPromptOn()) openCalendarPrompt(log);
   savePromise.then(function (res) {
     if (!ART) { renderAllPanels(); }
   });
+}
+
+/* ================= Google Calendar =================
+   The workouts live only on this phone and the app has no Google sign-in, so
+   this opens Google Calendar with the event already filled in; one tap on
+   Save there adds it. */
+var LS_CAL_PROMPT_KEY = 'wt_cal_prompt_v1';
+function calendarPromptOn() {
+  try { return localStorage.getItem(LS_CAL_PROMPT_KEY) !== 'off'; } catch (e) { return true; }
+}
+function setCalendarPrompt(on) {
+  try { localStorage.setItem(LS_CAL_PROMPT_KEY, on ? 'on' : 'off'); } catch (e) {}
+}
+function gcalStamp(ms) {
+  return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+function calendarUrl(log) {
+  var end = log.createdAt || Date.now();
+  var start = log.startedAt;
+  // use the real start time when it looks sensible, otherwise assume an hour
+  if (!start || start >= end || end - start > 5 * 3600000) start = end - 3600000;
+  if (end - start < 15 * 60000) start = end - 15 * 60000;
+  var title = 'Workout' + (log.templateName ? ': ' + log.templateName : '');
+  var lines = log.entries.map(function (e) {
+    var sets = e.sets.map(function (st) { return fmtSetValue(e.trackType, st); }).join(', ');
+    return e.exerciseName + ': ' + sets + (e.setup ? ' (' + e.setup + ')' : '') + (e.note ? ' \u2014 ' + e.note : '');
+  });
+  if (log.note) lines.push('', 'Notes: ' + log.note);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+    '&text=' + encodeURIComponent(title) +
+    '&dates=' + gcalStamp(start) + '/' + gcalStamp(end) +
+    '&details=' + encodeURIComponent(lines.join('\n'));
+}
+function openCalendarPrompt(log) {
+  var dlg = document.getElementById('dlg-calendar');
+  if (!dlg) return;
+  document.getElementById('cal-link').href = calendarUrl(log);
+  document.getElementById('cal-link').onclick = function () { setTimeout(function () { dlg.close(); }, 300); };
+  document.getElementById('cal-ask').checked = calendarPromptOn();
+  dlg.showModal();
 }
 
 /* ================= Settings ================= */
@@ -2057,6 +2123,10 @@ function wireEvents() {
   document.getElementById('import-file').addEventListener('change', function (e) { importBackupFile(e.target.files[0]); e.target.value = ''; });
   document.getElementById('draft-note').addEventListener('input', function (e) { currentDraft().note = e.target.value; saveDrafts(); });
   document.getElementById('btn-clear-draft').addEventListener('click', clearActiveDraft);
+  document.getElementById('cal-ask').addEventListener('change', function (e) {
+    setCalendarPrompt(e.target.checked);
+    showToast(e.target.checked ? 'Will ask after every workout.' : 'Won’t ask anymore. Use “Add to Calendar” in History anytime.');
+  });
   document.getElementById('btn-load-template').addEventListener('click', openLoadTemplatePicker);
   document.getElementById('btn-save-template').addEventListener('click', function () {
     openSaveTemplateDialog(currentDraft().entries.map(function (e) { return e.exerciseId; }));
