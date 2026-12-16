@@ -242,6 +242,10 @@
   .setrow .setnum { width: 20px; text-align: center; font-size: 0.78rem; color: var(--text-faint); flex-shrink: 0; }
   .setrow input { flex: 1; min-width: 0; }
   .setrow .rmset { background: none; border: none; color: var(--text-faint); cursor: pointer; padding: 8px; flex-shrink: 0; }
+  .sethead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.78rem; font-weight: 700; color: var(--text-soft); }
+  .sethead .setnum { width: 20px; flex-shrink: 0; }
+  .sethead span.col { flex: 1; min-width: 0; }
+  .sethead .rmspace { width: 32px; flex-shrink: 0; }
   .safety-note { font-size: 0.78rem; color: var(--text-soft); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; margin-top: 4px; margin-bottom: 10px; }
 
   .sess-card .shead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
@@ -337,7 +341,7 @@
       </div>
       <div class="people-switch" id="people-switch"></div>
       <div class="save-status" id="save-status"><span class="save-dot" id="save-dot"></span><span id="save-text">Checking storage…</span></div>
-      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16 (Rowing meters)</div>
+      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16b (Rowing labels)</div>
     </div>
   </header>
 
@@ -1118,6 +1122,13 @@ function renderDraftEntryCard(de, idx) {
     setupInput.addEventListener('input', function () { de.setup = setupInput.value; saveDrafts(); });
     setupField.appendChild(setupInput);
     card.appendChild(setupField);
+  }
+
+  if (de.sets.length) {
+    var sh = document.createElement('div');
+    sh.className = 'sethead';
+    sh.innerHTML = '<div class="setnum"></div><span class="col">' + escapeHtml(labels.primary) + '</span>' + (labels.secondary ? '<span class="col">' + escapeHtml(labels.secondary) + '</span>' : '') + '<div class="rmspace"></div>';
+    card.appendChild(sh);
   }
 
   de.sets.forEach(function (set, sIdx) {
