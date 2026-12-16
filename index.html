@@ -341,7 +341,7 @@
       </div>
       <div class="people-switch" id="people-switch"></div>
       <div class="save-status" id="save-status"><span class="save-dot" id="save-dot"></span><span id="save-text">Checking storage…</span></div>
-      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16b (Rowing labels)</div>
+      <div style="font-size:0.72rem;opacity:0.7;margin-top:4px;" id="app-version">Version: Dec 16c (Auto-update)</div>
     </div>
   </header>
 
@@ -2138,6 +2138,29 @@ async function main() {
 }
 
 main();
+
+/* Self-update: home-screen apps on iPhone can keep showing an old saved copy of this page
+   for a while after an update. On open (and when brought back to the front), quietly fetch
+   the live page; if its version label differs, reload once with a fresh address. Saved
+   workouts and in-progress workouts live in this phone's storage and are not affected. */
+function checkForUpdate() {
+  try {
+    var cur = (document.getElementById('app-version') || {}).textContent || '';
+    var base = location.href.split('#')[0].split('?')[0];
+    fetch(base + '?check=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.text() : '';
+    }).then(function (html) {
+      var m = html && html.match(/id="app-version">([^<]*)</);
+      if (!m || !cur || m[1] === cur) return;
+      var key = 'wt_reloaded_for';
+      if (sessionStorage.getItem(key) === m[1]) return; // never loop
+      sessionStorage.setItem(key, m[1]);
+      location.replace(base + '?v=' + Date.now());
+    }).catch(function () {});
+  } catch (e) {}
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkForUpdate(); });
 
 })();
 </script></body></html>
